@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+venv/
+.venv/
+
+# py2app build output
+build/
+dist/
+
+# DMG
+*.dmg
+
+# Icon source files (keep icon.icns, not the raw PNG set)
+icon.iconset/
+
+# Credentials and tokens — never commit these
+gmail_unsub_credentials.json
+*.json.bak
+
+# macOS
+.DS_Store
+
+# PyCharm
+.idea/
+
+# Logs
+*.log

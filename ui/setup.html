@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Inbox Purge · Setup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;0,9..144,700;1,9..144,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#f5f2ee;--surface:#ffffff;--surface2:#f0ece6;--border:#ddd8d0;
+    --border-hi:#c8c0b4;--ink:#1a1714;--muted:#7a7168;--accent:#c0392b;
+    --accent2:#2563eb;--ok:#16a34a;--warn:#d97706;
+    --mono:'IBM Plex Mono',monospace;--serif:'Fraunces',Georgia,serif;--radius:6px;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--ink);font-family:var(--serif);font-weight:300;min-height:100vh;}
+
+  header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 32px;height:58px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.06);}
+  .logo{display:flex;align-items:baseline;gap:10px;font-size:1.35rem;font-weight:600;}
+  .logo-dot{color:var(--accent);font-style:italic;}
+  .logo-tag{font-family:var(--mono);font-size:0.65rem;color:var(--muted);border:1px solid var(--border-hi);padding:2px 8px;border-radius:100px;letter-spacing:0.08em;align-self:center;}
+
+  .btn{font-family:var(--mono);font-size:0.78rem;font-weight:500;padding:8px 18px;border-radius:var(--radius);border:none;cursor:pointer;transition:all 0.15s;white-space:nowrap;}
+  .btn:disabled{opacity:0.35;cursor:not-allowed;}
+  .btn-primary{background:var(--accent2);color:#fff;}
+  .btn-primary:hover:not(:disabled){background:#1d4ed8;}
+  .btn-outline{background:transparent;color:var(--ink);border:1px solid var(--border-hi);}
+  .btn-outline:hover:not(:disabled){border-color:var(--ink);}
+
+  .wrap{max-width:720px;margin:0 auto;padding:48px 24px;}
+
+  .hero{margin-bottom:40px;}
+  .hero h1{font-size:2rem;font-weight:600;line-height:1.2;margin-bottom:12px;}
+  .hero h1 em{color:var(--accent);font-style:italic;}
+  .hero p{color:var(--muted);font-size:1rem;line-height:1.6;max-width:560px;}
+
+  .steps{display:flex;flex-direction:column;gap:16px;margin-bottom:40px;}
+  .step{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px;display:flex;gap:20px;align-items:flex-start;}
+  .step-num{font-family:var(--mono);font-size:0.72rem;font-weight:500;background:var(--surface2);border:1px solid var(--border-hi);border-radius:100px;width:28px;height:28px;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--muted);}
+  .step.done .step-num{background:#dcfce7;border-color:#86efac;color:var(--ok);}
+  .step-body{flex:1;}
+  .step-title{font-weight:600;font-size:0.95rem;margin-bottom:6px;display:flex;align-items:center;gap:10px;}
+  .step-desc{color:var(--muted);font-size:0.88rem;line-height:1.6;}
+  .step-desc code{font-family:var(--mono);font-size:0.82rem;background:var(--surface2);padding:1px 6px;border-radius:3px;color:var(--ink);}
+  .step-desc a{color:var(--accent2);text-decoration:none;}
+  .step-desc a:hover{text-decoration:underline;}
+  .step-check{margin-left:auto;flex-shrink:0;}
+  .check-box{width:20px;height:20px;border:2px solid var(--border-hi);border-radius:4px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s;}
+  .check-box.checked{background:var(--ok);border-color:var(--ok);color:#fff;}
+  .check-box svg{display:none;}
+  .check-box.checked svg{display:block;}
+
+  .path-box{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-top:10px;font-family:var(--mono);font-size:0.82rem;color:var(--ink);word-break:break-all;}
+  .path-label{font-family:var(--mono);font-size:0.65rem;letter-spacing:0.1em;color:var(--muted);text-transform:uppercase;margin-bottom:6px;}
+
+  .check-area{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:24px;text-align:center;}
+  .check-area p{color:var(--muted);font-size:0.9rem;margin-bottom:16px;line-height:1.5;}
+  .check-result{margin-top:16px;font-family:var(--mono);font-size:0.82rem;padding:10px 16px;border-radius:var(--radius);display:none;}
+  .check-result.ok{background:#dcfce7;color:var(--ok);border:1px solid #86efac;}
+  .check-result.err{background:#fee2e2;color:var(--accent);border:1px solid #fca5a5;}
+
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin 0.7s linear infinite;vertical-align:middle;margin-right:6px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Inbox<span class="logo-dot">·</span>Purge <span class="logo-tag">setup</span></div>
+  <a href="/help#s2" target="_blank" class="btn btn-outline">Help</a>
+</header>
+
+<div class="wrap">
+  <div class="hero">
+    <h1>Welcome to <em>Inbox Purge</em></h1>
+    <p>Before you can scan your Gmail, you need to create a Google Cloud OAuth credential. This is a one-time setup that takes about 5 minutes. Follow the steps below.</p>
+  </div>
+
+  <div class="steps" id="steps">
+
+    <div class="step" id="s1">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <div class="step-title">Create a Google Cloud project
+          <div class="step-check"><div class="check-box" onclick="toggle(1)"><svg width="12" height="12" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+        </div>
+        <div class="step-desc">
+          Go to <a href="https://console.cloud.google.com/projectcreate" target="_blank">console.cloud.google.com/projectcreate</a>, give your project a name (e.g. <em>Inbox Purge</em>), and click <strong>Create</strong>.
+        </div>
+      </div>
+    </div>
+
+    <div class="step" id="s2">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <div class="step-title">Enable the Gmail API
+          <div class="step-check"><div class="check-box" onclick="toggle(2)"><svg width="12" height="12" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+        </div>
+        <div class="step-desc">
+          In your new project, go to <a href="https://console.cloud.google.com/apis/library/gmail.googleapis.com" target="_blank">APIs &amp; Services → Library</a>, search for <strong>Gmail API</strong>, and click <strong>Enable</strong>.
+        </div>
+      </div>
+    </div>
+
+    <div class="step" id="s3">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <div class="step-title">Configure the OAuth consent screen
+          <div class="step-check"><div class="check-box" onclick="toggle(3)"><svg width="12" height="12" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+        </div>
+        <div class="step-desc">
+          Go to <a href="https://console.cloud.google.com/apis/credentials/consent" target="_blank">APIs &amp; Services → OAuth consent screen</a>. Choose <strong>External</strong> user type, fill in the app name and your email, then click <strong>Save and Continue</strong> through all steps. Add your Gmail address as a <strong>Test user</strong>.
+        </div>
+      </div>
+    </div>
+
+    <div class="step" id="s4">
+      <div class="step-num">4</div>
+      <div class="step-body">
+        <div class="step-title">Create OAuth credentials
+          <div class="step-check"><div class="check-box" onclick="toggle(4)"><svg width="12" height="12" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+        </div>
+        <div class="step-desc">
+          Go to <a href="https://console.cloud.google.com/apis/credentials" target="_blank">APIs &amp; Services → Credentials</a>, click <strong>+ Create Credentials → OAuth client ID</strong>. Choose <strong>Desktop app</strong> as the application type. Click <strong>Create</strong>, then <strong>Download JSON</strong>.
+        </div>
+      </div>
+    </div>
+
+    <div class="step" id="s5">
+      <div class="step-num">5</div>
+      <div class="step-body">
+        <div class="step-title">Place the credentials file
+          <div class="step-check"><div class="check-box" onclick="toggle(5)"><svg width="12" height="12" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+        </div>
+        <div class="step-desc">
+          Rename the downloaded file to <code>gmail_unsub_credentials.json</code> and move it to your home folder:
+          <div class="path-label" style="margin-top:10px;">Required file location</div>
+          <div class="path-box" id="credPath">~/gmail_unsub_credentials.json</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="check-area">
+    <p>Once you've placed the credentials file, click the button below to verify it was found and continue to Inbox Purge.</p>
+    <button class="btn btn-primary" id="checkBtn" onclick="checkCredentials()">I've placed the credentials file</button>
+    <div class="check-result" id="checkResult"></div>
+  </div>
+</div>
+
+<script>
+  const checked = {};
+
+  // Load persisted checks from sessionStorage
+  for (let i = 1; i <= 5; i++) {
+    if (sessionStorage.getItem('step' + i) === '1') {
+      checked[i] = true;
+      applyCheck(i, true);
+    }
+  }
+
+  // Fetch actual credentials path from API
+  fetch('/api/check-credentials')
+    .then(r => r.json())
+    .then(d => {
+      document.getElementById('credPath').textContent = d.path || '~/gmail_unsub_credentials.json';
+    })
+    .catch(() => {});
+
+  function toggle(n) {
+    checked[n] = !checked[n];
+    sessionStorage.setItem('step' + n, checked[n] ? '1' : '0');
+    applyCheck(n, checked[n]);
+  }
+
+  function applyCheck(n, on) {
+    const step = document.getElementById('s' + n);
+    const box = step.querySelector('.check-box');
+    if (on) {
+      box.classList.add('checked');
+      step.classList.add('done');
+    } else {
+      box.classList.remove('checked');
+      step.classList.remove('done');
+    }
+  }
+
+  function checkCredentials() {
+    const btn = document.getElementById('checkBtn');
+    const result = document.getElementById('checkResult');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Checking…';
+    result.style.display = 'none';
+
+    fetch('/api/check-credentials')
+      .then(r => r.json())
+      .then(d => {
+        if (d.found) {
+          result.className = 'check-result ok';
+          result.textContent = '✓ Credentials file found! Redirecting…';
+          result.style.display = 'block';
+          setTimeout(() => { window.location.href = '/'; }, 1200);
+        } else {
+          result.className = 'check-result err';
+          result.textContent = '✗ File not found at ' + d.path + ' — please check the location and try again.';
+          result.style.display = 'block';
+          btn.disabled = false;
+          btn.textContent = "I've placed the credentials file";
+        }
+      })
+      .catch(() => {
+        result.className = 'check-result err';
+        result.textContent = '✗ Could not connect to the app server. Is Inbox Purge running?';
+        result.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = "I've placed the credentials file";
+      });
+  }
+</script>
+</body>
+</html>

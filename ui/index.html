@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Inbox Purge · Gmail</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;0,9..144,700;1,9..144,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#f5f2ee;--surface:#ffffff;--surface2:#f0ece6;--border:#ddd8d0;
+    --border-hi:#c8c0b4;--ink:#1a1714;--muted:#7a7168;--accent:#c0392b;
+    --accent2:#2563eb;--ok:#16a34a;--warn:#d97706;
+    --mono:'IBM Plex Mono',monospace;--serif:'Fraunces',Georgia,serif;--radius:6px;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--ink);font-family:var(--serif);font-weight:300;min-height:100vh;}
+
+  /* Header */
+  header{background:var(--surface);border-bottom:1px solid var(--border);padding:0 32px;height:58px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,0.06);}
+  .logo{display:flex;align-items:baseline;gap:10px;font-size:1.35rem;font-weight:600;}
+  .logo-dot{color:var(--accent);font-style:italic;}
+  .logo-tag{font-family:var(--mono);font-size:0.65rem;color:var(--muted);border:1px solid var(--border-hi);padding:2px 8px;border-radius:100px;letter-spacing:0.08em;align-self:center;}
+  .header-right{display:flex;gap:10px;align-items:center;}
+  .status-dot{width:7px;height:7px;border-radius:50%;background:var(--border-hi);transition:background 0.3s;}
+  .status-dot.active{background:var(--ok);box-shadow:0 0 6px var(--ok);}
+  .status-dot.busy{background:var(--warn);animation:pulse 1.2s infinite;}
+  .status-dot.error{background:var(--accent);}
+
+  /* Tabs */
+  .tabs{display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:24px;}
+  .tab{font-family:var(--mono);font-size:0.78rem;padding:10px 20px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all 0.15s;background:none;border-top:none;border-left:none;border-right:none;}
+  .tab:hover{color:var(--ink);}
+  .tab.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:500;}
+
+  /* Buttons */
+  .btn{font-family:var(--mono);font-size:0.78rem;font-weight:500;padding:8px 18px;border-radius:var(--radius);border:none;cursor:pointer;transition:all 0.15s;white-space:nowrap;}
+  .btn:disabled{opacity:0.35;cursor:not-allowed;}
+  .btn-danger{background:var(--accent);color:#fff;}
+  .btn-danger:hover:not(:disabled){background:#a93226;}
+  .btn-outline{background:transparent;color:var(--ink);border:1px solid var(--border-hi);}
+  .btn-outline:hover:not(:disabled){border-color:var(--ink);}
+  .btn-primary{background:var(--accent2);color:#fff;}
+  .btn-primary:hover:not(:disabled){background:#1d4ed8;}
+  .btn-warn{background:var(--warn);color:#fff;}
+  .btn-warn:hover:not(:disabled){background:#b45309;}
+  .btn-sm{padding:5px 12px;font-size:0.72rem;}
+
+  /* Layout */
+  .layout{display:flex;min-height:calc(100vh - 58px);}
+
+  /* Sidebar */
+  .sidebar{width:240px;flex-shrink:0;border-right:1px solid var(--border);background:var(--surface);padding:24px 0;position:sticky;top:58px;height:calc(100vh - 58px);overflow-y:auto;}
+  .stat-block{background:var(--surface2);border-radius:var(--radius);padding:14px;margin:0 16px 12px;}
+  .stat-value{font-size:1.8rem;font-weight:600;font-style:italic;color:var(--accent);}
+  .stat-label{font-family:var(--mono);font-size:0.7rem;color:var(--muted);margin-top:2px;}
+  .sidebar-section{padding:0 16px;margin-top:20px;}
+  .sidebar-label{font-family:var(--mono);font-size:0.65rem;letter-spacing:0.12em;color:var(--muted);text-transform:uppercase;margin-bottom:10px;padding:0 4px;}
+  .filter-item{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;border-radius:var(--radius);cursor:pointer;font-size:0.85rem;transition:all 0.12s;color:var(--muted);}
+  .filter-item:hover{background:var(--surface2);color:var(--ink);}
+  .filter-item.active{background:#fee2e2;color:var(--accent);font-weight:600;}
+  .filter-count{font-family:var(--mono);font-size:0.7rem;background:var(--surface2);padding:1px 7px;border-radius:100px;color:var(--muted);}
+  .filter-item.active .filter-count{background:#fecaca;color:var(--accent);}
+  .search-wrap{padding:0 16px;margin-bottom:16px;}
+  .search-input{width:100%;font-family:var(--mono);font-size:0.78rem;padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface2);color:var(--ink);outline:none;}
+  .search-input:focus{border-color:var(--accent2);}
+
+  /* Main */
+  main{flex:1;padding:24px 28px;overflow-y:auto;}
+
+  /* Settings panel */
+  .settings-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px;margin-bottom:20px;}
+  .settings-title{font-family:var(--mono);font-size:0.7rem;letter-spacing:0.1em;color:var(--muted);text-transform:uppercase;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;}
+  .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start;}
+  .settings-group-label{font-family:var(--mono);font-size:0.72rem;color:var(--muted);margin-bottom:10px;letter-spacing:0.05em;}
+  .cat-options{display:flex;flex-direction:column;gap:6px;}
+  .cat-option{display:flex;align-items:center;gap:10px;cursor:pointer;padding:6px 8px;border-radius:4px;transition:background 0.12s;}
+  .cat-option:hover{background:var(--surface2);}
+  .cat-option input[type=checkbox]{width:15px;height:15px;accent-color:var(--accent2);cursor:pointer;flex-shrink:0;}
+  .cat-option-label{font-size:0.85rem;color:var(--ink);}
+  .cat-option-sub{font-family:var(--mono);font-size:0.65rem;color:var(--muted);margin-left:auto;}
+  .max-slider{width:100%;accent-color:var(--accent2);margin:10px 0 4px;}
+  .max-display{font-family:var(--mono);font-size:1.2rem;font-weight:500;color:var(--accent);}
+  .max-hint{font-family:var(--mono);font-size:0.68rem;color:var(--muted);line-height:1.5;margin-top:6px;}
+  .max-presets{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;}
+  .preset-btn{font-family:var(--mono);font-size:0.68rem;padding:3px 10px;border-radius:100px;border:1px solid var(--border-hi);background:transparent;color:var(--muted);cursor:pointer;transition:all 0.12s;}
+  .preset-btn:hover{border-color:var(--accent2);color:var(--accent2);}
+  .preset-btn.active{background:var(--accent2);border-color:var(--accent2);color:#fff;}
+  .settings-footer{margin-top:16px;padding-top:16px;border-top:1px solid var(--border);display:flex;align-items:center;gap:12px;}
+  .scan-summary{font-family:var(--mono);font-size:0.75rem;color:var(--muted);flex:1;}
+
+  /* Log panel */
+  .log-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px;margin-bottom:20px;}
+  .log-title{font-family:var(--mono);font-size:0.7rem;letter-spacing:0.1em;color:var(--muted);text-transform:uppercase;margin-bottom:0;display:flex;align-items:center;justify-content:space-between;}
+  .log-toggle{font-family:var(--mono);font-size:0.72rem;color:var(--accent2);cursor:pointer;border:none;background:none;padding:0;}
+  .log-toggle:hover{text-decoration:underline;}
+  .log-import-area{width:100%;font-family:var(--mono);font-size:0.75rem;padding:10px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface2);color:var(--ink);resize:vertical;min-height:80px;outline:none;margin-bottom:8px;margin-top:14px;}
+  .log-import-area:focus{border-color:var(--accent2);}
+  .log-import-row{display:flex;gap:8px;align-items:center;margin-bottom:16px;}
+  .log-import-hint{font-family:var(--mono);font-size:0.68rem;color:var(--muted);flex:1;}
+  .log-entry-list{max-height:180px;overflow-y:auto;border:1px solid var(--border);border-radius:var(--radius);}
+  .log-entry{display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--border);font-size:0.8rem;}
+  .log-entry:last-child{border-bottom:none;}
+  .log-entry-email{font-family:var(--mono);font-size:0.72rem;color:var(--muted);flex:1;}
+  .log-entry-date{font-family:var(--mono);font-size:0.68rem;color:#bbb;white-space:nowrap;}
+  .log-entry-del{font-family:var(--mono);font-size:0.68rem;color:var(--accent);cursor:pointer;border:none;background:none;padding:0 4px;}
+  .log-entry-del:hover{text-decoration:underline;}
+
+  /* Progress */
+  .progress-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px;margin-bottom:20px;}
+  .progress-title{font-family:var(--mono);font-size:0.75rem;color:var(--muted);margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+  .progress-track{height:3px;background:var(--border);border-radius:2px;overflow:hidden;margin-bottom:8px;}
+  .progress-fill{height:100%;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width 0.5s ease;border-radius:2px;}
+  .progress-msg{font-family:var(--mono);font-size:0.75rem;color:var(--muted);}
+
+  /* Toolbar */
+  .toolbar{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap;}
+  .toolbar-left{flex:1;display:flex;align-items:center;gap:10px;}
+  .result-count{font-family:var(--mono);font-size:0.78rem;color:var(--muted);}
+
+  /* Sender rows */
+  .sender-list{display:flex;flex-direction:column;gap:4px;}
+  .sender-row{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:13px 16px;display:grid;grid-template-columns:22px 1fr auto;gap:12px;align-items:center;cursor:pointer;transition:border-color 0.12s,box-shadow 0.12s;}
+  .sender-row:hover{border-color:var(--border-hi);box-shadow:0 1px 4px rgba(0,0,0,0.06);}
+  .sender-row.selected{border-color:var(--accent2);background:#eff6ff;}
+  .sender-row.no-auto{border-left:3px solid var(--warn);}
+  .sender-row.done{opacity:0.45;background:#f9f9f7;border-style:dashed;}
+  .sender-row.done .sender-name{text-decoration:line-through;}
+  .chk{width:17px;height:17px;border:1.5px solid var(--border-hi);border-radius:3px;flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all 0.12s;}
+  .sender-row.selected .chk{background:var(--accent2);border-color:var(--accent2);}
+  .chk::after{content:'';display:none;}
+  .sender-row.selected .chk::after{display:block;width:9px;height:5px;border-left:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-45deg) translateY(-1px);}
+  .sender-name{font-size:0.9rem;font-weight:600;color:var(--ink);margin-bottom:1px;}
+  .sender-email{font-family:var(--mono);font-size:0.72rem;color:var(--muted);margin-bottom:4px;}
+  .sender-subjects{font-size:0.78rem;color:#aaa49a;font-style:italic;line-height:1.5;}
+  .no-auto-warn{font-family:var(--mono);font-size:0.65rem;color:var(--warn);margin-top:4px;}
+  .done-badge{font-family:var(--mono);font-size:0.62rem;color:var(--ok);margin-top:4px;}
+  .sender-meta{text-align:right;white-space:nowrap;}
+  .email-count{font-family:var(--mono);font-size:1.1rem;font-weight:500;color:var(--accent);}
+  .email-count-label{font-family:var(--mono);font-size:0.65rem;color:var(--muted);}
+  .auto-badge{font-family:var(--mono);font-size:0.62rem;color:var(--ok);margin-top:4px;}
+
+  /* Results */
+  .results-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px;margin-top:20px;}
+  .results-title{font-family:var(--mono);font-size:0.7rem;letter-spacing:0.1em;color:var(--muted);text-transform:uppercase;margin-bottom:14px;}
+  .result-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:0.82rem;}
+  .result-row:last-child{border-bottom:none;}
+  .result-ok{font-family:var(--mono);font-size:0.72rem;color:var(--ok);white-space:nowrap;}
+  .result-warn{font-family:var(--mono);font-size:0.72rem;color:var(--warn);white-space:nowrap;}
+  .result-name{flex:1;color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+  .result-count-badge{font-family:var(--mono);font-size:0.68rem;color:#bbb;white-space:nowrap;}
+
+  /* History tab */
+  .history-toolbar{display:flex;align-items:center;gap:8px;margin-bottom:16px;flex-wrap:wrap;}
+  .history-list{display:flex;flex-direction:column;gap:4px;}
+  .history-row{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:13px 16px;display:grid;grid-template-columns:22px 1fr auto;gap:12px;align-items:center;cursor:pointer;transition:border-color 0.12s;}
+  .history-row:hover{border-color:var(--border-hi);}
+  .history-row.selected{border-color:var(--accent2);background:#eff6ff;}
+  .history-row.trashed{opacity:0.4;background:#f9f9f7;border-style:dashed;}
+  .h-name{font-size:0.88rem;font-weight:600;color:var(--ink);}
+  .h-email{font-family:var(--mono);font-size:0.7rem;color:var(--muted);margin-top:2px;}
+  .h-date{font-family:var(--mono);font-size:0.68rem;color:#bbb;margin-top:2px;}
+  .h-meta{text-align:right;white-space:nowrap;}
+  .h-count{font-family:var(--mono);font-size:1.1rem;font-weight:500;color:var(--accent);}
+  .h-count.loading{color:var(--border-hi);animation:pulse 1.2s infinite;}
+  .h-count-label{font-family:var(--mono);font-size:0.65rem;color:var(--muted);}
+  .h-trashed-badge{font-family:var(--mono);font-size:0.62rem;color:var(--ok);margin-top:4px;}
+  .history-info{font-family:var(--mono);font-size:0.75rem;color:var(--muted);margin-bottom:16px;padding:12px 16px;background:var(--surface2);border-radius:var(--radius);border-left:3px solid var(--warn);line-height:1.6;}
+
+  /* Shared */
+  .error-banner{background:#fee2e2;border:1px solid #fca5a5;border-radius:var(--radius);padding:16px 20px;font-family:var(--mono);font-size:0.8rem;color:#7f1d1d;margin-bottom:20px;line-height:1.6;}
+  .empty{text-align:center;padding:60px 20px;color:var(--muted);}
+  .empty-headline{font-size:2rem;font-weight:600;font-style:italic;color:var(--ink);margin-bottom:10px;}
+  .empty-sub{font-size:0.9rem;line-height:1.7;}
+  .spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent2);border-radius:50%;animation:spin 0.7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+  #toast{position:fixed;bottom:24px;right:24px;background:var(--ink);color:#f5f2ee;border-radius:var(--radius);padding:12px 18px;font-family:var(--mono);font-size:0.78rem;max-width:380px;transform:translateY(80px);opacity:0;transition:all 0.25s;z-index:999;line-height:1.5;}
+  #toast.show{transform:none;opacity:1;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span>inbox</span><span class="logo-dot">purge</span>
+    <span class="logo-tag">LOCAL · GMAIL · NO AI</span>
+  </div>
+  <div class="header-right">
+    <div class="status-dot" id="status-dot"></div>
+    <span id="header-status" style="font-family:var(--mono);font-size:0.75rem;color:var(--muted)">ready</span>
+    <a href="/help" target="_blank" class="btn btn-outline btn-sm">Help</a>
+    <button class="btn btn-danger" id="btn-unsub" onclick="confirmUnsubscribe()" disabled style="display:none">Unsubscribe</button>
+    <button class="btn btn-warn"   id="btn-trash" onclick="confirmTrash()"       disabled style="display:none">Move to Trash</button>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="stat-block">
+      <div class="stat-value" id="stat-senders">—</div>
+      <div class="stat-label">unique senders</div>
+    </div>
+    <div class="stat-block">
+      <div class="stat-value" id="stat-emails">—</div>
+      <div class="stat-label">emails scanned</div>
+    </div>
+    <div class="stat-block">
+      <div class="stat-value" id="stat-log" style="color:var(--ok)">—</div>
+      <div class="stat-label">unsubscribed total</div>
+    </div>
+
+    <div id="sidebar-unsub">
+      <div class="search-wrap" style="margin-top:16px;">
+        <input class="search-input" type="text" id="search-box" placeholder="search senders…" oninput="renderSenders()">
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">Filter</div>
+        <div class="filter-item active" onclick="setFilter('all',this)">All senders <span class="filter-count" id="count-all">0</span></div>
+        <div class="filter-item" onclick="setFilter('auto',this)">Auto-unsubscribe ✓ <span class="filter-count" id="count-auto">0</span></div>
+        <div class="filter-item" onclick="setFilter('manual',this)">Manual only <span class="filter-count" id="count-manual">0</span></div>
+        <div class="filter-item" onclick="setFilter('high-volume',this)">10+ emails <span class="filter-count" id="count-hv">0</span></div>
+      </div>
+    </div>
+
+    <div id="sidebar-history" style="display:none">
+      <div class="search-wrap" style="margin-top:16px;">
+        <input class="search-input" type="text" id="history-search" placeholder="search history…" oninput="renderHistory()">
+      </div>
+      <div class="sidebar-section">
+        <div class="sidebar-label">Show</div>
+        <div class="filter-item active" onclick="setHistoryFilter('all',this)">All <span class="filter-count" id="hcount-all">0</span></div>
+        <div class="filter-item" onclick="setHistoryFilter('has-email',this)">Has emails left <span class="filter-count" id="hcount-has">0</span></div>
+        <div class="filter-item" onclick="setHistoryFilter('trashed',this)">Trashed this session <span class="filter-count" id="hcount-trashed">0</span></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main>
+    <div class="error-banner" id="error-banner" style="display:none"></div>
+
+    <!-- Tab bar -->
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('unsub',this)">Unsubscribe</button>
+      <button class="tab" onclick="switchTab('history',this)">History &amp; Cleanup</button>
+    </div>
+
+    <!-- ══════════ UNSUBSCRIBE TAB ══════════ -->
+    <div id="tab-unsub">
+
+      <!-- Log panel -->
+      <div class="log-panel">
+        <div class="log-title">
+          <span>Unsubscribe History (<span id="log-count">0</span>)</span>
+          <button class="log-toggle" onclick="toggleLogPanel()">▼ show / import</button>
+        </div>
+        <div id="log-body" style="display:none">
+          <textarea class="log-import-area" id="log-paste-box"
+            placeholder="Paste previously copied results here:&#10;✓ doneCanva &lt;start@engage.canva.com&gt;1 email&#10;✓ doneSony &lt;sphe@email.sonypictures.com&gt;1 email"></textarea>
+          <div class="log-import-row">
+            <span class="log-import-hint">Email addresses extracted automatically from angle brackets.</span>
+            <button class="btn btn-primary btn-sm" onclick="importLog()">Import</button>
+          </div>
+          <div id="log-entry-list" class="log-entry-list" style="display:none"></div>
+        </div>
+      </div>
+
+      <!-- Settings -->
+      <div class="settings-panel">
+        <div class="settings-title">
+          <span>Scan Settings</span>
+          <span id="last-scan-info" style="font-style:italic;font-weight:300"></span>
+        </div>
+        <div class="settings-grid">
+          <div>
+            <div class="settings-group-label">CATEGORIES TO SCAN</div>
+            <div class="cat-options">
+              <label class="cat-option"><input type="checkbox" id="cat-promotions" checked><span class="cat-option-label">Promotions</span><span class="cat-option-sub">marketing</span></label>
+              <label class="cat-option"><input type="checkbox" id="cat-updates" checked><span class="cat-option-label">Updates</span><span class="cat-option-sub">receipts, alerts</span></label>
+              <label class="cat-option"><input type="checkbox" id="cat-forums" checked><span class="cat-option-label">Forums</span><span class="cat-option-sub">groups, lists</span></label>
+              <label class="cat-option"><input type="checkbox" id="cat-social" checked><span class="cat-option-label">Social</span><span class="cat-option-sub">notifications</span></label>
+              <label class="cat-option"><input type="checkbox" id="cat-primary"><span class="cat-option-label">Primary</span><span class="cat-option-sub">main inbox</span></label>
+              <label class="cat-option"><input type="checkbox" id="cat-all"><span class="cat-option-label">All Mail</span><span class="cat-option-sub">everything (slow)</span></label>
+            </div>
+          </div>
+          <div>
+            <div class="settings-group-label">MAX EMAILS TO FETCH</div>
+            <div class="max-display" id="max-display">500</div>
+            <input type="range" class="max-slider" id="max-slider" min="100" max="5000" step="100" value="500" oninput="updateMaxDisplay()">
+            <div class="max-presets">
+              <button class="preset-btn active" onclick="setPreset(500,this)">500</button>
+              <button class="preset-btn" onclick="setPreset(1000,this)">1k</button>
+              <button class="preset-btn" onclick="setPreset(2000,this)">2k</button>
+              <button class="preset-btn" onclick="setPreset(5000,this)">5k</button>
+            </div>
+            <div class="max-hint">Higher values = longer scan.<br>Primary inbox 5k ≈ ~5 min.</div>
+          </div>
+        </div>
+        <div class="settings-footer">
+          <div class="scan-summary" id="scan-summary">Ready to scan</div>
+          <button class="btn btn-primary" id="btn-scan" onclick="startScan()">Scan inbox</button>
+        </div>
+      </div>
+
+      <!-- Progress -->
+      <div class="progress-card" id="progress-card" style="display:none">
+        <div class="progress-title"><div class="spinner"></div><span>Scanning…</span></div>
+        <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+        <div class="progress-msg" id="progress-msg">Starting…</div>
+      </div>
+
+      <!-- Toolbar -->
+      <div class="toolbar" id="toolbar" style="display:none">
+        <div class="toolbar-left">
+          <span class="result-count" id="result-count">0 senders</span>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="selectAll()">Select all</button>
+        <button class="btn btn-outline btn-sm" onclick="deselectAll()">Deselect all</button>
+        <button class="btn btn-outline btn-sm" onclick="dismissSelected()">Dismiss selected</button>
+      </div>
+
+      <!-- Sender list -->
+      <div id="sender-section" style="display:none">
+        <div class="sender-list" id="sender-list"></div>
+      </div>
+
+      <!-- Unsubscribe results -->
+      <div class="results-card" id="results-card" style="display:none">
+        <div class="results-title">Completed unsubscribes</div>
+        <div id="results-list"></div>
+      </div>
+
+      <!-- Empty -->
+      <div class="empty" id="empty-state" style="display:none">
+        <div class="empty-headline">No senders found.</div>
+        <div class="empty-sub">Try adjusting categories or increasing the max emails limit.</div>
+      </div>
+    </div>
+
+    <!-- ══════════ HISTORY & CLEANUP TAB ══════════ -->
+    <div id="tab-history" style="display:none">
+
+      <div class="history-info">
+        <strong>History &amp; Cleanup</strong> shows every sender you've unsubscribed from, plus how many emails from them are still in your Gmail (across all folders).<br>
+        Click <strong>Load email counts</strong> to fetch current counts, then select senders and click <strong>Move to Trash</strong>.<br>
+        Trashed emails are recoverable from Gmail Trash for 30 days.
+      </div>
+
+      <div class="history-toolbar">
+        <button class="btn btn-outline btn-sm" onclick="loadHistoryCounts()">↻ Load email counts</button>
+        <button class="btn btn-outline btn-sm" onclick="historySelectAll()">Select all</button>
+        <button class="btn btn-outline btn-sm" onclick="historyDeselectAll()">Deselect all</button>
+        <div style="flex:1"></div>
+        <span id="history-selected-count" style="font-family:var(--mono);font-size:0.75rem;color:var(--muted)"></span>
+      </div>
+
+      <div class="history-list" id="history-list">
+        <div class="empty">
+          <div class="empty-headline" style="font-size:1.4rem">No history yet.</div>
+          <div class="empty-sub">Unsubscribe from some senders first,<br>or import your previous results in the Unsubscribe tab.</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const API = 'http://localhost:5555/api';
+let senders    = [];
+let results    = [];
+let logEntries = [];
+let filter     = 'all';
+let activeTab  = 'unsub';
+
+// History state
+let historyItems  = [];   // [{...logEntry, count, selected, trashed}]
+let historyFilter = 'all';
+let countsFetched = false;
+
+// ── Tab switching ─────────────────────────────────────────────────────
+
+function switchTab(tab, el) {
+  activeTab = tab;
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tab-unsub').style.display    = tab==='unsub'    ? 'block':'none';
+  document.getElementById('tab-history').style.display  = tab==='history'  ? 'block':'none';
+  document.getElementById('sidebar-unsub').style.display    = tab==='unsub'   ? 'block':'none';
+  document.getElementById('sidebar-history').style.display  = tab==='history' ? 'block':'none';
+  document.getElementById('btn-unsub').style.display = tab==='unsub'   ? '' : 'none';
+  document.getElementById('btn-trash').style.display = tab==='history' ? '' : 'none';
+
+  if (tab === 'history') {
+    buildHistoryItems();
+    renderHistory();
+  }
+}
+
+// ── Settings ──────────────────────────────────────────────────────────
+
+function getSelectedCategories() {
+  const cats = [];
+  if (document.getElementById('cat-promotions').checked) cats.push('promotions');
+  if (document.getElementById('cat-updates').checked)    cats.push('updates');
+  if (document.getElementById('cat-forums').checked)     cats.push('forums');
+  if (document.getElementById('cat-social').checked)     cats.push('social');
+  if (document.getElementById('cat-primary').checked)    cats.push('primary');
+  if (document.getElementById('cat-all').checked)        cats.push('all');
+  return cats;
+}
+function getMaxEmails() { return parseInt(document.getElementById('max-slider').value); }
+function updateMaxDisplay() {
+  const v = getMaxEmails();
+  document.getElementById('max-display').textContent = v>=1000?(v/1000)+'k':v;
+  document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+  updateScanSummary();
+}
+function setPreset(v,btn) {
+  document.getElementById('max-slider').value=v;
+  updateMaxDisplay();
+  document.querySelectorAll('.preset-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+function updateScanSummary() {
+  const cats=getSelectedCategories(), max=getMaxEmails();
+  const labels={promotions:'Promotions',updates:'Updates',forums:'Forums',social:'Social',primary:'Primary',all:'All Mail'};
+  const names=cats.map(c=>labels[c]||c).join(', ')||'none selected';
+  document.getElementById('scan-summary').textContent =
+    cats.length?`Scanning: ${names} · up to ${max} emails`:'Select at least one category';
+}
+
+// ── Poll ──────────────────────────────────────────────────────────────
+
+let lastStatus = null;
+
+async function poll() {
+  try {
+    const s = await fetch(`${API}/status`).then(r=>r.json());
+    updateStatusUI(s);
+    const justFinished = lastStatus && ['scanning','working'].includes(lastStatus) && s.status==='ready';
+    const firstLoad    = lastStatus===null && s.status==='ready';
+    if (justFinished || firstLoad) {
+      await loadSenders();
+      await loadResults();
+      await loadLog();
+    }
+    lastStatus = s.status;
+  } catch {
+    setDot('error');
+    document.getElementById('header-status').textContent='server offline';
+  }
+}
+
+function updateStatusUI(s) {
+  const busy=['scanning','working'].includes(s.status);
+  document.getElementById('btn-scan').disabled=busy;
+  setDot(busy?'busy':s.status==='error'?'error':'active');
+  document.getElementById('header-status').textContent={
+    idle:'ready',scanning:'scanning…',working:'working…',
+    ready:`${s.sender_count} senders`,error:'error'
+  }[s.status]||s.status;
+  const pc=document.getElementById('progress-card');
+  const eb=document.getElementById('error-banner');
+  if (s.status==='scanning') {
+    pc.style.display='block';eb.style.display='none';
+    const pct=s.scan_progress.total>0?Math.round(s.scan_progress.current/s.scan_progress.total*100):5;
+    document.getElementById('progress-fill').style.width=pct+'%';
+    document.getElementById('progress-msg').textContent=s.scan_progress.message||'';
+    if (s.scan_config) {
+      const cfg=s.scan_config;
+      document.getElementById('last-scan-info').textContent=`last: ${cfg.categories.join(', ')} · ${cfg.max_emails} max`;
+    }
+  } else { pc.style.display='none'; }
+  if (s.status==='error'){eb.style.display='block';eb.textContent=s.scan_progress.message||'Error.';}
+  else{eb.style.display='none';}
+}
+function setDot(st){document.getElementById('status-dot').className='status-dot '+(st==='busy'?'busy':st==='error'?'error':'active');}
+
+// ── Data loading ──────────────────────────────────────────────────────
+
+async function loadSenders() {
+  try {
+    const fresh=await fetch(`${API}/senders`).then(r=>r.json());
+    const selMap={};
+    senders.forEach(s=>{selMap[s.from_email]=s.selected;});
+    senders=fresh.map(s=>({...s,selected:s.from_email in selMap?selMap[s.from_email]:s.selected}));
+    renderSenders();
+  } catch {}
+}
+async function loadResults() {
+  try{results=await fetch(`${API}/results`).then(r=>r.json());renderResults();}catch{}
+}
+async function loadLog() {
+  try {
+    logEntries=await fetch(`${API}/log`).then(r=>r.json());
+    renderLog();
+    if (activeTab==='history') { buildHistoryItems(); renderHistory(); }
+  } catch {}
+}
+
+// ── Unsubscribe tab render ────────────────────────────────────────────
+
+function getFiltered() {
+  const q=(document.getElementById('search-box')?.value||'').toLowerCase();
+  return senders.filter(s=>{
+    if (q && !s.from_email.includes(q) && !(s.from_name||'').toLowerCase().includes(q) && !s.domain.includes(q)) return false;
+    if (filter==='auto')        return s.has_auto_unsub;
+    if (filter==='manual')      return !s.has_auto_unsub;
+    if (filter==='high-volume') return s.count>=10;
+    return true;
+  });
+}
+
+function renderSenders() {
+  const filtered=getFiltered();
+  const empty=senders.length===0;
+  document.getElementById('empty-state').style.display    = empty?'block':'none';
+  document.getElementById('toolbar').style.display        = empty?'none':'flex';
+  document.getElementById('sender-section').style.display = empty?'none':'block';
+
+  const totalEmails=senders.reduce((a,s)=>a+s.count,0);
+  document.getElementById('stat-senders').textContent=senders.length||'—';
+  document.getElementById('stat-emails').textContent=totalEmails||'—';
+  document.getElementById('count-all').textContent=senders.length;
+  document.getElementById('count-auto').textContent=senders.filter(s=>s.has_auto_unsub).length;
+  document.getElementById('count-manual').textContent=senders.filter(s=>!s.has_auto_unsub).length;
+  document.getElementById('count-hv').textContent=senders.filter(s=>s.count>=10).length;
+  document.getElementById('result-count').textContent=`${filtered.length} sender${filtered.length!==1?'s':''}`;
+
+  const logSet=new Set(logEntries.map(e=>e.email.toLowerCase()));
+  const list=document.getElementById('sender-list');
+  if (!filtered.length) {
+    list.innerHTML='<div style="text-align:center;padding:30px;color:var(--muted);font-family:var(--mono);font-size:0.8rem">No senders match</div>';
+    updateUnsubBtn(); return;
+  }
+  list.innerHTML=filtered.map(s=>{
+    const done=logSet.has(s.from_email.toLowerCase());
+    const logEntry=done?logEntries.find(e=>e.email.toLowerCase()===s.from_email.toLowerCase()):null;
+    return `
+    <div class="sender-row ${s.selected&&!done?'selected':''} ${!s.has_auto_unsub&&!done?'no-auto':''} ${done?'done':''}"
+         onclick="toggleSender('${esc(s.from_email)}')">
+      <div class="chk"></div>
+      <div>
+        <div class="sender-name">${esc(s.from_name||s.domain)}</div>
+        <div class="sender-email">${esc(s.from_email)}</div>
+        <div class="sender-subjects">${s.subjects.map(x=>esc(x)).join(' · ')}</div>
+        ${done?`<div class="done-badge">✓ unsubscribed ${logEntry?.date||''}</div>`:''}
+        ${!s.has_auto_unsub&&!done?'<div class="no-auto-warn">⚠ no unsubscribe header</div>':''}
+      </div>
+      <div class="sender-meta">
+        <div class="email-count">${s.count}</div>
+        <div class="email-count-label">email${s.count!==1?'s':''}</div>
+        ${s.has_auto_unsub&&!done?'<div class="auto-badge">✓ auto</div>':''}
+      </div>
+    </div>`; }).join('');
+  updateUnsubBtn();
+}
+
+function renderResults() {
+  const card=document.getElementById('results-card');
+  const list=document.getElementById('results-list');
+  if (!results.length){card.style.display='none';return;}
+  card.style.display='block';
+  list.innerHTML=results.map(r=>`
+    <div class="result-row">
+      <span class="${r.success?'result-ok':'result-warn'}">${r.success?'✓ done':'⚠ manual'}</span>
+      <span class="result-name">${esc(r.from_name||r.from_email)} <span style="color:#ccc">&lt;${r.from_email}&gt;</span></span>
+      <span class="result-count-badge">${r.count} email${r.count!==1?'s':''}</span>
+      ${r.url?`<a href="${r.url}" target="_blank" style="color:var(--accent2);font-family:var(--mono);font-size:0.7rem">open link</a>`:''}
+    </div>`).join('');
+}
+
+function updateUnsubBtn() {
+  const n=senders.filter(s=>s.selected).length;
+  const btn=document.getElementById('btn-unsub');
+  btn.disabled=n===0;
+  btn.textContent=n>0?`Unsubscribe (${n})`:'Unsubscribe';
+}
+
+// ── History tab ───────────────────────────────────────────────────────
+
+function buildHistoryItems() {
+  // Merge log entries with any existing count/trashed state
+  const existing={};
+  historyItems.forEach(h=>{existing[h.email]={count:h.count,trashed:h.trashed};});
+  historyItems=logEntries.map(e=>({
+    ...e,
+    selected: false,
+    count:   existing[e.email]?.count ?? null,   // null = not loaded yet
+    trashed: existing[e.email]?.trashed ?? false,
+  }));
+  updateHistorySidebar();
+}
+
+function getHistoryFiltered() {
+  const q=(document.getElementById('history-search')?.value||'').toLowerCase();
+  return historyItems.filter(h=>{
+    if (q && !h.email.includes(q) && !(h.name||'').toLowerCase().includes(q)) return false;
+    if (historyFilter==='has-email') return h.count>0;
+    if (historyFilter==='trashed')   return h.trashed;
+    return true;
+  });
+}
+
+function renderHistory() {
+  const filtered=getHistoryFiltered();
+  updateHistorySidebar();
+  const list=document.getElementById('history-list');
+
+  if (!historyItems.length) {
+    list.innerHTML=`<div class="empty">
+      <div class="empty-headline" style="font-size:1.4rem">No history yet.</div>
+      <div class="empty-sub">Unsubscribe from some senders first,<br>or import previous results in the Unsubscribe tab.</div>
+    </div>`;
+    updateTrashBtn(); return;
+  }
+
+  if (!filtered.length) {
+    list.innerHTML='<div style="text-align:center;padding:30px;color:var(--muted);font-family:var(--mono);font-size:0.8rem">No entries match filter</div>';
+    updateTrashBtn(); return;
+  }
+
+  list.innerHTML=filtered.map(h=>{
+    const countStr = h.count===null ? '…' : h.count===0 ? '0' : String(h.count);
+    const countClass = h.count===null ? 'loading' : '';
+    return `
+    <div class="history-row ${h.selected&&!h.trashed?'selected':''} ${h.trashed?'trashed':''}"
+         onclick="toggleHistory('${esc(h.email)}')">
+      <div class="chk ${h.trashed?'':''}"></div>
+      <div>
+        <div class="h-name">${esc(h.name||h.email)}</div>
+        <div class="h-email">${esc(h.email)}</div>
+        <div class="h-date">unsubscribed ${h.date||''} · via ${h.method||''}</div>
+        ${h.trashed?'<div class="h-trashed-badge">✓ moved to trash this session</div>':''}
+      </div>
+      <div class="h-meta">
+        <div class="h-count ${countClass}">${countStr}</div>
+        <div class="h-count-label">${h.count===null?'loading':h.count===1?'email left':'emails left'}</div>
+      </div>
+    </div>`; }).join('');
+  updateTrashBtn();
+}
+
+function updateHistorySidebar() {
+  document.getElementById('stat-log').textContent=logEntries.length||'—';
+  document.getElementById('hcount-all').textContent=historyItems.length;
+  document.getElementById('hcount-has').textContent=historyItems.filter(h=>h.count>0).length;
+  document.getElementById('hcount-trashed').textContent=historyItems.filter(h=>h.trashed).length;
+  const selCount=historyItems.filter(h=>h.selected).length;
+  document.getElementById('history-selected-count').textContent=selCount>0?`${selCount} selected`:'';
+}
+
+function updateTrashBtn() {
+  const n=historyItems.filter(h=>h.selected&&!h.trashed).length;
+  const btn=document.getElementById('btn-trash');
+  btn.disabled=n===0;
+  btn.textContent=n>0?`Move to Trash (${n})`:'Move to Trash';
+}
+
+function toggleHistory(email) {
+  const h=historyItems.find(h=>h.email===email);
+  if (h&&!h.trashed) h.selected=!h.selected;
+  renderHistory();
+}
+function historySelectAll() {
+  getHistoryFiltered().forEach(h=>{ if(!h.trashed) h.selected=true; });
+  renderHistory();
+}
+function historyDeselectAll() {
+  historyItems.forEach(h=>h.selected=false);
+  renderHistory();
+}
+function setHistoryFilter(f,el) {
+  historyFilter=f;
+  document.querySelectorAll('#sidebar-history .filter-item').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  renderHistory();
+}
+
+async function loadHistoryCounts() {
+  if (!historyItems.length) { toast('No history entries to count.'); return; }
+  const emails=historyItems.map(h=>h.email);
+  toast(`Fetching email counts for ${emails.length} senders… this may take a moment.`);
+
+  // Set all to loading state
+  historyItems.forEach(h=>h.count=null);
+  renderHistory();
+
+  try {
+    const counts=await fetch(`${API}/history/counts`,{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({emails})
+    }).then(r=>r.json());
+
+    historyItems.forEach(h=>{
+      h.count=counts[h.email]??0;
+    });
+    countsFetched=true;
+    renderHistory();
+    toast(`Counts loaded for ${emails.length} senders.`);
+  } catch { toast('Failed to load counts — check terminal.',true); }
+}
+
+async function confirmTrash() {
+  const sel=historyItems.filter(h=>h.selected&&!h.trashed);
+  if (!sel.length) return;
+  const totalCount=sel.reduce((a,h)=>a+(h.count||0),0);
+
+  const msg=[
+    `Move emails to trash from ${sel.length} sender(s)?`,
+    totalCount>0?`  Approximately ${totalCount} emails will be trashed.`:'  (Load counts first to see exact numbers)',
+    '\nEmails go to Gmail Trash and are recoverable for 30 days.',
+    'This cannot be undone from this app.'
+  ].join('\n');
+  if (!confirm(msg)) return;
+
+  document.getElementById('btn-trash').disabled=true;
+  toast(`Trashing emails from ${sel.length} sender(s)… please wait.`);
+
+  try {
+    const emails=sel.map(h=>h.email);
+    const res=await fetch(`${API}/history/trash`,{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({emails})
+    }).then(r=>r.json());
+
+    let totalTrashed=0;
+    res.forEach(r=>{
+      const h=historyItems.find(h=>h.email===r.email);
+      if (h) { h.trashed=true; h.selected=false; h.count=0; }
+      totalTrashed+=r.trashed||0;
+    });
+
+    renderHistory();
+    toast(`Done! ${totalTrashed} emails moved to trash across ${sel.length} senders.`);
+  } catch { toast('Error — check terminal.',true); document.getElementById('btn-trash').disabled=false; }
+}
+
+// ── Log panel ─────────────────────────────────────────────────────────
+
+function renderLog() {
+  document.getElementById('log-count').textContent=logEntries.length;
+  document.getElementById('stat-log').textContent=logEntries.length||'—';
+  const listEl=document.getElementById('log-entry-list');
+  if (!logEntries.length){listEl.style.display='none';return;}
+  listEl.style.display='block';
+  listEl.innerHTML=logEntries.slice().reverse().map(e=>`
+    <div class="log-entry">
+      <span class="log-entry-email">${esc(e.email)}</span>
+      <span>${esc(e.name||'')}</span>
+      <span class="log-entry-date">${e.date||''}</span>
+      <button class="log-entry-del" onclick="deleteLogEntry('${esc(e.email)}')">remove</button>
+    </div>`).join('');
+}
+
+function toggleLogPanel() {
+  const body=document.getElementById('log-body');
+  const btn=document.querySelector('.log-toggle');
+  const open=body.style.display==='none';
+  body.style.display=open?'block':'none';
+  btn.textContent=open?'▲ hide':'▼ show / import';
+  if (open) loadLog();
+}
+
+async function importLog() {
+  const text=document.getElementById('log-paste-box').value.trim();
+  if (!text){toast('Paste some results text first.',true);return;}
+  try {
+    const res=await fetch(`${API}/log/import`,{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text})
+    }).then(r=>r.json());
+    if (res.error){toast(res.error,true);return;}
+    document.getElementById('log-paste-box').value='';
+    toast(`Imported ${res.added} new entries. Log now has ${res.total} total.`);
+    await loadLog();
+  } catch{toast('Import failed.',true);}
+}
+
+async function deleteLogEntry(email) {
+  await fetch(`${API}/log/delete`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({emails:[email]})});
+  await loadLog();
+}
+
+// ── Unsubscribe actions ───────────────────────────────────────────────
+
+function toggleSender(email) {
+  const s=senders.find(s=>s.from_email===email);
+  if(s) s.selected=!s.selected;
+  renderSenders();
+}
+function selectAll()   { getFiltered().forEach(s=>s.selected=true);  renderSenders(); }
+function deselectAll() { getFiltered().forEach(s=>s.selected=false); renderSenders(); }
+function setFilter(f,el) {
+  filter=f;
+  document.querySelectorAll('#sidebar-unsub .filter-item').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  renderSenders();
+}
+
+async function startScan() {
+  const cats=getSelectedCategories();
+  if (!cats.length){toast('Select at least one category.',true);return;}
+  document.getElementById('btn-scan').disabled=true;
+  try {
+    await fetch(`${API}/scan`,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({categories:cats,max_emails:getMaxEmails()})});
+    toast('Scan started — browser may open for auth if token expired.');
+  } catch{toast('Cannot reach server. Is app.py running?',true);document.getElementById('btn-scan').disabled=false;}
+}
+
+async function confirmUnsubscribe() {
+  const sel=senders.filter(s=>s.selected);
+  if (!sel.length) return;
+  const auto=sel.filter(s=>s.has_auto_unsub).length,manual=sel.length-auto;
+  const totalEmails=sel.reduce((a,s)=>a+s.count,0);
+  const msg=[
+    `Unsubscribe from ${sel.length} sender(s)? (${totalEmails} total emails)`,
+    auto?`  • ${auto} will be handled automatically`:'',
+    manual?`  • ${manual} will need manual action`:'',
+    '\nThis cannot be undone.'
+  ].filter(Boolean).join('\n');
+  if (!confirm(msg)) return;
+  document.getElementById('btn-unsub').disabled=true;
+  toast(`Processing ${sel.length} unsubscribes…`);
+  try {
+    const emails=sel.map(s=>s.from_email);
+    const res=await fetch(`${API}/unsubscribe`,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({emails})}).then(r=>r.json());
+    res.filter(r=>r.url).forEach(r=>window.open(r.url,'_blank'));
+    const ok=res.filter(r=>r.success).length,bad=res.filter(r=>!r.success).length;
+    toast(`Done! ${ok} auto-unsubscribed${bad?`, ${bad} need manual action`:'.'}`);
+    await loadSenders();await loadResults();await loadLog();
+  } catch{toast('Error — check terminal.',true);document.getElementById('btn-unsub').disabled=false;}
+}
+
+async function dismissSelected() {
+  const emails=senders.filter(s=>s.selected).map(s=>s.from_email);
+  if (!emails.length) return;
+  await fetch(`${API}/dismiss`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({emails})});
+  await loadSenders();
+  toast(`Dismissed ${emails.length} sender(s).`);
+}
+
+// ── Utils ─────────────────────────────────────────────────────────────
+
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function toast(msg,err=false){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.style.background=err?'#7f1d1d':'var(--ink)';
+  t.classList.add('show');setTimeout(()=>t.classList.remove('show'),4500);
+}
+
+// ── Init ──────────────────────────────────────────────────────────────
+updateScanSummary();
+document.querySelectorAll('.cat-option input').forEach(el=>el.addEventListener('change',updateScanSummary));
+// Show unsub button by default, hide trash
+document.getElementById('btn-unsub').style.display='';
+document.getElementById('btn-trash').style.display='none';
+loadLog();
+poll();
+setInterval(poll,2000);
+</script>
+</body>
+</html>
